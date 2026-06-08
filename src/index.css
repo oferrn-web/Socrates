@@ -1,0 +1,71 @@
+:root {
+  --bg: #f5efe7;
+  --surface: #fffaf3;
+  --text-strong: #2d261f;
+  --text-soft: #6f6252;
+  --accent-strong: #567462;
+  --selection: rgba(183, 143, 88, 0.22);
+
+  font-family: 'Noto Sans Hebrew', 'Rubik', 'Segoe UI', sans-serif;
+  line-height: 1.5;
+  font-weight: 400;
+  color: var(--text-strong);
+  background:
+    radial-gradient(circle at top, rgba(255, 255, 255, 0.65), transparent 30%),
+    linear-gradient(180deg, #f7f0e7, #eef3ef 48%, #f7f2ec);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  direction: rtl;
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+}
+
+body,
+button,
+input,
+textarea {
+  font-family: inherit;
+}
+
+button {
+  appearance: none;
+}
+
+button,
+input,
+textarea {
+  border-radius: 0;
+}
+
+::selection {
+  background: var(--selection);
+}
+
+a {
+  color: inherit;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin-block-start: 0;
+}
+
+#root {
+  min-height: 100vh;
+}
