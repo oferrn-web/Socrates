@@ -1,7 +1,21 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import './App.css'
 
-const grades = ['כיתות א׳-ג׳', 'כיתות ד׳-ו׳', 'כיתות ז׳-ט׳', 'כיתות י׳-י״ב']
+const grades = [
+  'גן חובה',
+  'כיתה א׳',
+  'כיתה ב׳',
+  'כיתה ג׳',
+  'כיתה ד׳',
+  'כיתה ה׳',
+  'כיתה ו׳',
+  'כיתה ז׳',
+  'כיתה ח׳',
+  'כיתה ט׳',
+  'כיתה י׳',
+  'כיתה י״א',
+  'כיתה י״ב',
+]
 
 const populations = [
   'חינוך כללי',
@@ -13,6 +27,24 @@ const populations = [
   'כיתה מכילה',
   'לומדי עברית / רב-לשוניים',
   'כיתה הטרוגנית בתפקוד',
+]
+
+const functionalNeedsOptions = [
+  'קושי בקריאה',
+  'קושי בהבנת הנקרא',
+  'קושי בכתיבה',
+  'זיכרון עבודה חלש',
+  'קצב עיבוד איטי',
+  'קושי בהתארגנות',
+  'קושי במעברים',
+  'טווח קשב קצר',
+  'צורך בתיווך חזותי',
+  'צורך בתנועה',
+  'קושי בוויסות רגשי',
+  'הימנעות ממשימות פתוחות',
+  'צורך בהדגמה ובמודלינג',
+  'צורך בקרבת מבוגר',
+  'פערים משמעותיים בידע קודם',
 ]
 
 const subjects = [
@@ -42,6 +74,7 @@ const teachingStrategies = [
   'חניכה קוגניטיבית',
   'למידה מבוססת דיון',
   'כיתה הפוכה',
+  'עבודה פרטנית',
 ]
 
 const energyOptions = [
@@ -84,6 +117,23 @@ const assessmentOptions = [
   'מצגת',
 ]
 
+const secondaryFocusOptions = [
+  'שיעור מכוון בחינה',
+  'שיעור העמקה והעשרה',
+  'הכנה למשימת כתיבה',
+  'דיון כיתתי מונחה',
+  'למידה סביב טקסט',
+  'עבודה עצמאית',
+  'עבודה בזוגות',
+  'עבודה בקבוצות',
+  'חשיבה מסדר גבוה',
+  'שימוש במושגים דיסציפלינריים',
+  'חיבור לבגרות או להערכה מסכמת',
+  'בניית טיעון',
+  'ניתוח מקור / טקסט / נתונים',
+  'תרגול מיומנות אקדמית',
+]
+
 const outputLanguages = ['עברית מקצועית', 'English']
 
 const initialForm = {
@@ -91,6 +141,7 @@ const initialForm = {
   notes: '',
   grade: '',
   populations: [],
+  functionalNeeds: [],
   additionalPopulation: '',
   subject: '',
   otherSubject: '',
@@ -98,6 +149,7 @@ const initialForm = {
   otherDuration: '',
   strategy: '',
   otherStrategy: '',
+  secondaryFocus: [],
   energy: '',
   assessment: '',
   otherAssessment: '',
@@ -126,144 +178,395 @@ function formatList(values, fallback = 'לא צוין') {
   return values.length ? values.join(', ') : fallback
 }
 
+function addUnique(list, item) {
+  if (item && !list.includes(item)) {
+    list.push(item)
+  }
+}
+
+function hasAny(values, options) {
+  return options.some((option) => values.includes(option))
+}
+
+function getSubjectLabel(form) {
+  return form.subject === 'אחר' ? form.otherSubject : form.subject
+}
+
+function getDurationLabel(form) {
+  return form.duration === 'אחר' ? form.otherDuration : form.duration
+}
+
+function getStrategyLabel(form) {
+  return form.strategy === 'אחר' ? form.otherStrategy : form.strategy
+}
+
+function getAssessmentLabel(form) {
+  return form.assessment === 'אחר' ? form.otherAssessment : form.assessment
+}
+
+function isSecondaryGrade(grade) {
+  return ['כיתה ז׳', 'כיתה ח׳', 'כיתה ט׳', 'כיתה י׳', 'כיתה י״א', 'כיתה י״ב'].includes(grade)
+}
+
+function isHighSchoolGrade(grade) {
+  return ['כיתה י׳', 'כיתה י״א', 'כיתה י״ב'].includes(grade)
+}
+
+function isShortLesson(form) {
+  const durationLabel = getDurationLabel(form)
+  const durationNumber = durationLabel.match(/\d+/)
+  return durationNumber ? Number(durationNumber[0]) <= 45 : false
+}
+
 function buildPrompt(form) {
-  const subjectLabel = form.subject === 'אחר' ? form.otherSubject : form.subject
-  const durationLabel = form.duration === 'אחר' ? form.otherDuration : form.duration
-  const strategyLabel = form.strategy === 'אחר' ? form.otherStrategy : form.strategy
-  const assessmentLabel =
-    form.assessment === 'אחר' ? form.otherAssessment : form.assessment
+  const subjectLabel = getSubjectLabel(form)
+  const durationLabel = getDurationLabel(form)
+  const strategyLabel = getStrategyLabel(form)
+  const assessmentLabel = getAssessmentLabel(form)
 
   const languageInstruction =
     form.outputLanguage === 'English'
       ? 'Write the full response in polished professional English.'
       : 'כתוב את כל המענה בעברית מקצועית, מדויקת וברורה למורה.'
 
-  return `פעל כמומחה לפדגוגיה, תכנון הוראה ודיפרנציאציה.
+  return `תפקיד המודל:
+פעל כמומחה לפדגוגיה, תכנון הוראה, הוראה מותאמת, דיפרנציאציה, ניהול כיתה והערכת למידה.
 
-הקשר השיעור:
-- שכבת גיל: ${form.grade || 'לא צוין'}
-- מקצוע: ${subjectLabel || 'לא צוין'}
-- אוכלוסיית יעד: ${formatList(form.populations)}
-- אוכלוסיות נוספות: ${form.additionalPopulation || 'אין'}
-- משך השיעור: ${durationLabel || 'לא צוין'}
-- מסגרת פדגוגית: ${strategyLabel || 'לא צוין'}
-- אופי אנרגטי של השיעור: ${form.energy || 'לא צוין'}
-- סוג הערכה: ${assessmentLabel || 'לא צוין'}
+הקשר ההוראה:
+* שכבת גיל: ${form.grade || 'לא צוין'}
+* תחום דעת: ${subjectLabel || 'לא צוין'}
+* משך שיעור: ${durationLabel || 'לא צוין'}
+* אוכלוסיית יעד: ${formatList(form.populations)}
+* מאפייני תפקוד ולמידה: ${formatList(form.functionalNeeds)}
+* מאפייני הוראה על-יסודית: ${formatList(form.secondaryFocus)}
+* אסטרטגיית הוראה: ${strategyLabel || 'לא צוין'}
+* מטרת השיעור: ${form.objective || 'לא הוזנה מטרה'}
+* רמת האנרגיה של השיעור: ${form.energy || 'לא צוין'}
+* מגבלות ושיקולים: ${form.constraints || 'לא צוינו מגבלות'}
+* סוג הערכה: ${assessmentLabel || 'לא צוין'}
+* שפת הפלט הרצויה: ${form.outputLanguage || 'עברית מקצועית'}
 
-מטרת השיעור:
-${form.objective || 'לא הוזנה מטרה'}
+מידע נוסף מהמורה:
+* אוכלוסייה נוספת: ${form.additionalPopulation || 'אין'}
+* הערות נוספות: ${form.notes || 'אין הערות נוספות'}
 
-הערות ותוספות:
-${form.notes || 'אין הערות נוספות'}
+משימה:
+בנה תוצר הוראה מעשי, מדורג ומותאם להקשר לעיל.
 
-מגבלות ושיקולים:
-${form.constraints || 'לא צוינו מגבלות'}
+דרישות:
+1. התאם את ההוראה לאוכלוסיית היעד ולמאפייני התפקוד שנבחרו.
+2. שמור על ריאליות ביחס לזמן השיעור.
+3. הפחת עומס קוגניטיבי כאשר הדבר נדרש.
+4. שלב דיפרנציאציה לתלמידים מתקשים, תלמידים ברמת הביניים ותלמידים מתקדמים.
+5. שמור על התאמה לגיל, לשפה ולתחום הדעת.
+6. התאם את רמת ההעמקה אם מדובר בכיתה על-יסודית.
+7. ציין קשיים צפויים, תפיסות שגויות או נקודות כשל אפשריות.
+8. הצע דרכי הערכה התואמות למטרת השיעור.
+9. הוסף שיקולי ניהול כיתה ויישום מעשי.
+10. הימנע מהצעות שאינן מתאימות למגבלות שהוזנו.
 
-הנחיות לפלט:
-1. בנה הצעה פדגוגית קוהרנטית ומדורגת.
-2. התאם את ההוראה לאוכלוסייה שנבחרה והפחת עומס קוגניטיבי היכן שנדרש.
-3. שלב דיפרנציאציה, אסטרטגיות מעורבות וניהול מעברים.
-4. ציין תפיסות שגויות צפויות, קשיי למידה אפשריים וסיכוני יישום.
-5. שמור על שפה מותאמת גיל ועל יישומיות כיתתית גבוהה.
-6. כלול מבנה ברור של פתיחה, גוף, סיכום והערכה.
-7. הוסף רעיונות לחיזוק מעורבות ולתוכנית גיבוי קצרה.
-8. נסח את המענה כך שיהיה מוכן ליישום בכיתה.
+מבנה הפלט המבוקש:
+1. רציונל פדגוגי קצר
+2. מטרות השיעור
+3. מהלך שיעור לפי שלבים וזמנים
+4. הוראות מורה מפורשות
+5. פעילות תלמידים
+6. התאמות ודיפרנציאציה
+7. קשיים צפויים ודרכי התמודדות
+8. הערכה
+9. ציוד וחומרים
+10. אפשרות הרחבה או העמקה
+
+אל תעשה:
+* אל תיצור שיעור עמוס מדי.
+* אל תבסס את השיעור על קריאה או כתיבה מרובה אם נבחרו קשיי קריאה או כתיבה.
+* אל תציע פעילות הדורשת ציוד שלא צוין או שאינו זמין.
+* אל תתעלם ממגבלות הזמן.
+* אל תשתמש במונחים תאורטיים ללא תרגום לפעולה הוראתית מעשית.
 
 ${languageInstruction}`
 }
 
-function buildSuggestions(form) {
-  const suggestions = [
-    'פתחו את השיעור במשימת התנעה קצרה כדי לייצר מיקוד וביטחון כבר בדקות הראשונות.',
-    'שלבו עצירת ביניים אחת לפחות לבדיקת הבנה לפני המעבר למשימה המרכזית.',
-  ]
+function generateConditionalSuggestions(form) {
+  const suggestions = []
+
+  if (hasAny(form.functionalNeeds, ['קושי בקריאה', 'קושי בהבנת הנקרא'])) {
+    addUnique(
+      suggestions,
+      'שלב הקראה, טקסט מקוצר, הדגשה חזותית או עבודה בזוגות כדי להפחית עומס קריאה.',
+    )
+  }
+
+  if (form.functionalNeeds.includes('קושי בכתיבה')) {
+    addUnique(
+      suggestions,
+      'אפשר תשובה בעל פה, בחירה מתוך אפשרויות, שימוש בטבלה או תוצר חזותי במקום כתיבה ממושכת.',
+    )
+  }
+
+  if (form.functionalNeeds.includes('זיכרון עבודה חלש')) {
+    addUnique(suggestions, 'פרק את ההוראות לשלבים קצרים והצג אותן חזותית לאורך הפעילות.')
+  }
+
+  if (form.functionalNeeds.includes('קושי במעברים')) {
+    addUnique(suggestions, 'השתמש ברמז מקדים, טיימר חזותי ותסריט מעבר קצר.')
+  }
+
+  if (form.functionalNeeds.includes('קושי בוויסות רגשי')) {
+    addUnique(suggestions, 'הוסף אפשרות להפסקה קצרה, בחירה מוגבלת ותפקיד ברור לתלמיד.')
+  }
+
+  if (form.functionalNeeds.includes('צורך בתיווך חזותי')) {
+    addUnique(suggestions, 'שלב תרשים, דוגמה פתורה, תמונה, כרטיס ניווט או מודל חזותי.')
+  }
+
+  if (form.functionalNeeds.includes('קצב עיבוד איטי')) {
+    addUnique(
+      suggestions,
+      'השאר זמן חשיבה לאחר שאלות, צמצם עומס מילולי והעדף משימה אחת ברורה בכל פעם.',
+    )
+  }
+
+  if (form.functionalNeeds.includes('צורך בהדגמה ובמודלינג')) {
+    addUnique(suggestions, 'פתח בדוגמה מדורגת או חשיבה בקול לפני שהתלמידים עוברים לביצוע עצמאי.')
+  }
+
+  if (form.functionalNeeds.includes('פערים משמעותיים בידע קודם')) {
+    addUnique(suggestions, 'הוסף בדיקת ידע קודם קצרה ומדרגת כניסה לפני המשימה המרכזית.')
+  }
 
   if (form.populations.includes('ADHD')) {
-    suggestions.push('חלקו את המשימות ליחידות קצרות עם הוראות תמציתיות ועוגנים חזותיים.')
+    addUnique(suggestions, 'חלקו את המשימות ליחידות קצרות עם הוראות תמציתיות ועוגנים חזותיים.')
   }
 
   if (form.populations.includes('ASD')) {
-    suggestions.push('הבהירו מראש את רצף השיעור והמעברים כדי להפחית חוסר ודאות.')
+    addUnique(suggestions, 'הבהירו מראש את רצף השיעור והמעברים כדי להפחית חוסר ודאות.')
   }
 
   if (form.populations.includes('לומדי עברית / רב-לשוניים')) {
-    suggestions.push('הוסיפו תמיכות שפה כמו אוצר מילים מקדים, מודלים קצרים ודוגמאות מוחשיות.')
+    addUnique(suggestions, 'הוסיפו תמיכות שפה כמו אוצר מילים מקדים, מודלים קצרים ודוגמאות מוחשיות.')
   }
 
   if (form.energy === 'מבוסס תנועה') {
-    suggestions.push('הכינו תחנות קצרות או מעבר פיזי מובנה כדי לשמור על אנרגיה בלי לפגוע בשליטה הכיתתית.')
+    addUnique(
+      suggestions,
+      'הכינו תחנות קצרות או מעבר פיזי מובנה כדי לשמור על אנרגיה בלי לפגוע בשליטה הכיתתית.',
+    )
   }
 
   if (form.energy === 'רפלקטיבי') {
-    suggestions.push('שלבו כתיבה אישית קצרה או שאלת רפלקציה כדי להעמיק עיבוד והעברה.')
+    addUnique(suggestions, 'שלבו כתיבה אישית קצרה או שאלת רפלקציה כדי להעמיק עיבוד והעברה.')
   }
 
   if (form.strategy === 'UDL') {
-    suggestions.push('הציעו יותר מדרך אחת לייצוג התוכן ויותר מדרך אחת להבעת ההבנה.')
+    addUnique(suggestions, 'הציעו יותר מדרך אחת לייצוג התוכן ויותר מדרך אחת להבעת ההבנה.')
   }
 
-  if (form.strategy === 'למידת חקר') {
-    suggestions.push('נסחו שאלת חקר ממוקדת אחת כדי למנוע פיזור ולשמור על מטרה ברורה.')
+  if (form.strategy === 'למידת חקר' && isShortLesson(form)) {
+    addUnique(suggestions, 'צמצם את החקר לשאלה אחת, נתון אחד או התנסות קצרה אחת.')
+  } else if (form.strategy === 'למידת חקר') {
+    addUnique(suggestions, 'נסחו שאלת חקר ממוקדת אחת כדי למנוע פיזור ולשמור על מטרה ברורה.')
+  }
+
+  if (form.strategy === 'PBL' && isShortLesson(form)) {
+    addUnique(suggestions, 'הגדר מיני-תוצר ריאלי לשיעור אחד בלבד.')
+  }
+
+  if (form.strategy === 'עבודה פרטנית') {
+    addUnique(
+      suggestions,
+      'נצל את המסגרת הפרטנית לאבחון נקודת הקושי המדויקת, למתן משוב מיידי ולהתאמת קצב ההתקדמות לתלמיד.',
+    )
+  }
+
+  if (
+    form.populations.includes('קשיים רגשיים-התנהגותיים') &&
+    (hasAny(form.secondaryFocus, ['עבודה בזוגות', 'עבודה בקבוצות']) ||
+      form.strategy === 'למידה שיתופית' ||
+      hasAny([form.energy], ['מבוסס תנועה', 'עשיר בדיון', 'מעשי והתנסותי']))
+  ) {
+    addUnique(suggestions, 'הגדר תפקידים ברורים, כללי שיח קצרים ונקודת ויסות מוסכמת.')
+  }
+
+  if (form.secondaryFocus.includes('שיעור מכוון בחינה')) {
+    addUnique(suggestions, 'חבר בין הפעילות לבין סוג השאלה, מחוון ההערכה או דרישת הביצוע.')
+  }
+
+  if (form.secondaryFocus.includes('חשיבה מסדר גבוה')) {
+    addUnique(suggestions, 'הוסף שאלות של נימוק, השוואה, הכללה, ביקורת או יישום בהקשר חדש.')
+  }
+
+  if (form.secondaryFocus.includes('למידה סביב טקסט')) {
+    addUnique(suggestions, 'חלק את הקריאה לשלבים, הוסף שאלות מיקוד וסמן מושגים מרכזיים.')
+  }
+
+  if (isHighSchoolGrade(form.grade)) {
+    addUnique(
+      suggestions,
+      'שלב מושגים דיסציפלינריים מדויקים, דרישת טיעון או ניתוח, וחיבור להערכה מסכמת כאשר רלוונטי.',
+    )
   }
 
   return suggestions
 }
 
-function buildRisks(form) {
+function generateConditionalRisks(form) {
   const risks = []
 
+  if (hasAny(form.functionalNeeds, ['קושי בקריאה', 'קושי בהבנת הנקרא'])) {
+    addUnique(risks, 'ייתכן שעומס הקריאה יפגע בהשתתפות תלמידים מתקשים.')
+  }
+
+  if (form.functionalNeeds.includes('קושי בכתיבה')) {
+    addUnique(risks, 'משימת כתיבה פתוחה עלולה להפוך למחסום שאינו משקף את ההבנה.')
+  }
+
+  if (form.functionalNeeds.includes('זיכרון עבודה חלש')) {
+    addUnique(risks, 'הוראות ארוכות או רב-שלביות עלולות להישכח לפני תחילת הביצוע.')
+  }
+
+  if (form.functionalNeeds.includes('קושי במעברים')) {
+    addUnique(risks, 'ריבוי מעברים עלול לגרום לאובדן קשב או קושי בוויסות.')
+  }
+
+  if (form.functionalNeeds.includes('קושי בוויסות רגשי')) {
+    addUnique(risks, 'משימה עמומה או תחרותית מדי עלולה להגביר תסכול.')
+  }
+
+  if (form.strategy === 'למידת חקר' && isShortLesson(form)) {
+    addUnique(risks, 'למידת חקר מלאה עלולה להיות רחבה מדי לזמן השיעור.')
+  }
+
+  if (form.strategy === 'PBL' && isShortLesson(form)) {
+    addUnique(
+      risks,
+      'למידה מבוססת פרויקט אינה מתאימה במלואה לשיעור קצר אם אין תוצר מצומצם וברור.',
+    )
+  }
+
+  if (
+    form.populations.includes('קשיים רגשיים-התנהגותיים') &&
+    (hasAny(form.secondaryFocus, ['עבודה בזוגות', 'עבודה בקבוצות']) ||
+      form.strategy === 'למידה שיתופית' ||
+      hasAny([form.energy], ['מבוסס תנועה', 'עשיר בדיון', 'מעשי והתנסותי']))
+  ) {
+    addUnique(risks, 'עבודה קבוצתית ללא תפקידים ברורים עלולה להוביל לעימותים או הימנעות.')
+  }
+
+  if (form.secondaryFocus.includes('חשיבה מסדר גבוה')) {
+    addUnique(risks, 'חשיבה מסדר גבוה תיכשל אם הידע הבסיסי לא נבנה תחילה.')
+  }
+
+  if (form.secondaryFocus.includes('למידה סביב טקסט')) {
+    addUnique(
+      risks,
+      'טקסט ארוך מדי עלול להפוך את השיעור לשיעור קריאה במקום לשיעור בתחום הדעת.',
+    )
+  }
+
   if (form.objective.trim().length < 25) {
-    risks.push('מטרת השיעור עדיין כללית יחסית ועלולה להוביל לפעילויות שאינן ממוקדות דיין.')
+    addUnique(risks, 'מטרת השיעור עדיין כללית יחסית ועלולה להוביל לפעילויות שאינן ממוקדות דיין.')
   }
 
   if (form.populations.length > 3) {
-    risks.push('ריבוי מאפייני אוכלוסייה עשוי לדרוש פישוט נוסף כדי לא להעמיס על מהלך השיעור.')
+    addUnique(risks, 'ריבוי מאפייני אוכלוסייה עשוי לדרוש פישוט נוסף כדי לא להעמיס על מהלך השיעור.')
   }
 
   if (form.constraints.toLowerCase().includes('ללא מקרן') || form.constraints.includes('בלי מקרן')) {
-    risks.push('אם אין מקרן, כדאי לוודא שכל רכיב חזותי מקבל חלופה מודפסת או לוחית.')
+    addUnique(risks, 'אם אין מקרן, כדאי לוודא שכל רכיב חזותי מקבל חלופה מודפסת או לוחית.')
   }
 
   if (form.duration === '30 דקות' && form.energy === 'עשיר בדיון') {
-    risks.push('דיון עשיר בזמן קצר עלול לפגוע בסגירה ובהערכה אם לא מגדירים מסגרת זמן הדוקה.')
+    addUnique(risks, 'דיון עשיר בזמן קצר עלול לפגוע בסגירה ובהערכה אם לא מגדירים מסגרת זמן הדוקה.')
   }
 
   if (form.duration === '30 דקות' && form.strategy === 'PBL') {
-    risks.push('למידת PBL ב-30 דקות עלולה להיות שאפתנית מדי ללא צמצום משמעותי של היקף המשימה.')
+    addUnique(risks, 'למידת PBL ב-30 דקות עלולה להיות שאפתנית מדי ללא צמצום משמעותי של היקף המשימה.')
   }
 
   if (!form.constraints.trim()) {
-    risks.push('לא הוזנו מגבלות כיתה, ולכן ייתכן שהפלט לא יתייחס לחסמים תפעוליים חשובים.')
+    addUnique(risks, 'לא הוזנו מגבלות כיתה, ולכן ייתכן שהפלט לא יתייחס לחסמים תפעוליים חשובים.')
   }
 
   if (!risks.length) {
-    risks.push('לא זוהו סיכונים בולטים, אך עדיין כדאי לבדוק התאמת זמנים, מעברים והטרוגניות לפני השיעור.')
+    addUnique(risks, 'לא זוהו סיכונים בולטים, אך עדיין כדאי לבדוק התאמת זמנים, מעברים והטרוגניות לפני השיעור.')
   }
 
   return risks
 }
 
-function buildChecklist(form) {
-  const checklist = [
-    'לוודא שמטרת השיעור מנוסחת במשפט אחד ברור וניתן לצפייה.',
-    'להכין שאלת פתיחה או משימת חימום התואמת את רמת הכיתה.',
-    'להחליט מראש איך תיבדק ההבנה באמצע השיעור ובסיומו.',
-  ]
+function generateConditionalChecklist(form) {
+  const checklist = []
+
+  if (hasAny(form.functionalNeeds, ['קושי בקריאה', 'קושי בהבנת הנקרא'])) {
+    addUnique(checklist, 'בדוק מראש אם הטקסטים קצרים, מנוקדים או מלווים בייצוג חזותי.')
+  }
+
+  if (form.functionalNeeds.includes('קושי בכתיבה')) {
+    addUnique(checklist, 'הכן חלופת מענה שאינה דורשת כתיבה ממושכת.')
+  }
+
+  if (form.functionalNeeds.includes('זיכרון עבודה חלש')) {
+    addUnique(checklist, 'ודא שההוראות מופיעות גם בכתב או בכרטיס ניווט קצר.')
+  }
+
+  if (form.functionalNeeds.includes('קושי במעברים')) {
+    addUnique(checklist, 'סמן מראש את נקודות המעבר והכן רמז מילולי או חזותי קבוע.')
+  }
+
+  if (form.strategy === 'למידת חקר' && isShortLesson(form)) {
+    addUnique(checklist, 'ודא שהחומרים לחקר מוכנים מראש ושהשאלה ממוקדת.')
+  }
+
+  if (form.secondaryFocus.includes('שיעור מכוון בחינה')) {
+    addUnique(checklist, 'בדוק שהתרגול משקף את רמת הדרישה של ההערכה.')
+  }
+
+  if (form.strategy === 'עבודה פרטנית') {
+    addUnique(
+      checklist,
+      'בדוק מראש מהו היעד המדויק לעבודה הפרטנית ומה ייחשב כהצלחה בסוף המפגש.',
+    )
+  }
 
   if (form.assessment) {
-    checklist.push(`להכין מראש את אמצעי ההערכה: ${form.assessment === 'אחר' ? form.otherAssessment : form.assessment}.`)
+    addUnique(checklist, `להכין מראש את אמצעי ההערכה: ${getAssessmentLabel(form)}.`)
   }
 
   if (form.populations.length) {
-    checklist.push('להכין התאמות נקודתיות עבור תלמידים שזקוקים להנגשה, קצב שונה או תמיכה נוספת.')
+    addUnique(checklist, 'להכין התאמות נקודתיות עבור תלמידים שזקוקים להנגשה, קצב שונה או תמיכה נוספת.')
   }
 
   if (form.constraints.trim()) {
-    checklist.push('לוודא שהחומרים והמבנה הלוגיסטי אכן תואמים את המגבלות שצוינו.')
+    addUnique(checklist, 'לוודא שהחומרים והמבנה הלוגיסטי אכן תואמים את המגבלות שצוינו.')
   }
 
-  checklist.push('להחזיק פעילות גיבוי קצרה למקרה של סיום מוקדם או שינוי בקצב הכיתה.')
+  addUnique(checklist, 'לוודא שמטרת השיעור מנוסחת במשפט אחד ברור וניתן לצפייה.')
+  addUnique(checklist, 'להכין שאלת פתיחה או משימת חימום התואמת את רמת הכיתה.')
+  addUnique(checklist, 'להחליט מראש איך תיבדק ההבנה באמצע השיעור ובסיומו.')
+  addUnique(checklist, 'להחזיק פעילות גיבוי קצרה למקרה של סיום מוקדם או שינוי בקצב הכיתה.')
   return checklist
+}
+
+function buildSuggestions(form) {
+  const suggestions = generateConditionalSuggestions(form)
+  addUnique(
+    suggestions,
+    'פתחו את השיעור במשימת התנעה קצרה כדי לייצר מיקוד וביטחון כבר בדקות הראשונות.',
+  )
+  addUnique(
+    suggestions,
+    'שלבו עצירת ביניים אחת לפחות לבדיקת הבנה לפני המעבר למשימה המרכזית.',
+  )
+  return suggestions
+}
+
+function buildRisks(form) {
+  return generateConditionalRisks(form)
+}
+
+function buildChecklist(form) {
+  return generateConditionalChecklist(form)
 }
 
 function App() {
@@ -271,6 +574,9 @@ function App() {
   const [form, setForm] = useState(initialForm)
   const [generated, setGenerated] = useState(null)
   const [copied, setCopied] = useState(false)
+  const wizardPanelRef = useRef(null)
+  const resultsRef = useRef(null)
+  const hasMountedWizardScroll = useRef(false)
 
   useEffect(() => {
     document.documentElement.lang = 'he'
@@ -285,6 +591,23 @@ function App() {
     const timeout = window.setTimeout(() => setCopied(false), 2200)
     return () => window.clearTimeout(timeout)
   }, [copied])
+
+  useEffect(() => {
+    if (!generated) {
+      return
+    }
+
+    resultsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }, [generated])
+
+  useEffect(() => {
+    if (!hasMountedWizardScroll.current) {
+      hasMountedWizardScroll.current = true
+      return
+    }
+
+    wizardPanelRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }, [step])
 
   const isLastStep = step === steps.length - 1
   const canGoNext =
@@ -315,21 +638,7 @@ function App() {
       return
     }
 
-    const content = [
-      'פרומפט מותאם',
-      generated.prompt,
-      '',
-      'המלצות פדגוגיות',
-      ...generated.suggestions.map((item) => `- ${item}`),
-      '',
-      'סיכונים פדגוגיים',
-      ...generated.risks.map((item) => `- ${item}`),
-      '',
-      'צ׳ק ליסט לפני השיעור',
-      ...generated.checklist.map((item) => `- ${item}`),
-    ].join('\n')
-
-    await navigator.clipboard.writeText(content)
+    await navigator.clipboard.writeText(generated.prompt)
     setCopied(true)
   }
 
@@ -349,25 +658,26 @@ function App() {
     <main className="app-shell">
       <section className="hero-panel">
         <div className="hero-copy">
-          <span className="eyebrow">סוקרטס | אורקסטרטור פדגוגי</span>
-          <h1>מתכננים שיעור חכם, צעד אחר צעד.</h1>
+          <span className="eyebrow">סוקרטס | מדייק ההוראה שלך</span>
+          <h1>סוקרטס הופך תכנון שיעור לפרומפט ברור.</h1>
           <p>
-            אשף תכנון פשוט בעברית שמתרגם החלטות פדגוגיות לפרומפט איכותי,
-            המלצות הוראה, זיהוי סיכונים וצ׳ק ליסט מוכן לעבודה.
+            סוקרטס עוזר לך להפוך תכנון שיעור לפרומפט איכותי, ברור ומותאם להקשר
+            ההוראתי שלך. הכלי יוצר פרומפט מובנה ושיקולים פדגוגיים, בלי לשלוח
+            מידע למודל AI חיצוני.
           </p>
         </div>
         <div className="hero-stats">
           <div className="stat-card">
-            <strong>100%</strong>
-            <span>RTL מלא</span>
+            <strong>המידע נשאר אצלך</strong>
+            <span>הבחירות מעובדות בדפדפן ולא נשלחות לשירות חיצוני.</span>
           </div>
           <div className="stat-card">
-            <strong>ללא API</strong>
-            <span>Frontend סטטי בלבד</span>
+            <strong>פרומפט מובנה</strong>
+            <span>מקבלים תוצר מסודר יחד עם המלצות, סיכונים וצ׳ק ליסט.</span>
           </div>
           <div className="stat-card">
-            <strong>אשף חזותי</strong>
-            <span>כרטיסים גדולים וזרימה פשוטה</span>
+            <strong>להדבקה בכל כלי AI</strong>
+            <span>אפשר להשתמש בתוצר ב-ChatGPT, Gemini, Claude או כל מודל אחר.</span>
           </div>
         </div>
       </section>
@@ -405,7 +715,7 @@ function App() {
           </ol>
         </aside>
 
-        <section className="wizard-panel">
+        <section className="wizard-panel" ref={wizardPanelRef}>
           <header className="panel-header">
             <div>
               <p className="panel-kicker">{steps[step].title}</p>
@@ -424,8 +734,8 @@ function App() {
                 <h3>ברוכים הבאים לסוקרטס</h3>
                 <p>
                   נתקדם יחד דרך כמה בחירות קצרות. בסיום תקבלו פרומפט מוכן
-                  להדבקה ב-ChatGPT, Claude או Gemini, יחד עם המלצות פדגוגיות
-                  פרקטיות.
+                  להדבקה ב-ChatGPT, Claude, Gemini או כל מודל שפה אחר, יחד עם
+                  המלצות פדגוגיות, סיכונים וצ׳ק ליסט מעשי.
                 </p>
               </div>
               <button type="button" className="primary-button" onClick={goNext}>
@@ -499,6 +809,24 @@ function App() {
                     placeholder="אם צריך, הוסיפו מאפיין נוסף."
                   />
                 </label>
+              </div>
+
+              <div className="field-group">
+                <h3>מאפייני תפקוד ולמידה</h3>
+                <div className="card-grid compact-grid">
+                  {functionalNeedsOptions.map((item) => (
+                    <button
+                      key={item}
+                      type="button"
+                      className={`choice-card compact-card ${form.functionalNeeds.includes(item) ? 'selected' : ''}`}
+                      onClick={() =>
+                        updateField('functionalNeeds', toggleValue(form.functionalNeeds, item))
+                      }
+                    >
+                      <strong>{item}</strong>
+                    </button>
+                  ))}
+                </div>
               </div>
 
               <div className="field-group">
@@ -582,6 +910,26 @@ function App() {
                   </label>
                 )}
               </div>
+
+              {isSecondaryGrade(form.grade) && (
+                <div className="field-group">
+                  <h3>מאפייני הוראה על-יסודית</h3>
+                  <div className="card-grid compact-grid">
+                    {secondaryFocusOptions.map((item) => (
+                      <button
+                        key={item}
+                        type="button"
+                        className={`choice-card compact-card ${form.secondaryFocus.includes(item) ? 'selected' : ''}`}
+                        onClick={() =>
+                          updateField('secondaryFocus', toggleValue(form.secondaryFocus, item))
+                        }
+                      >
+                        <strong>{item}</strong>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
@@ -671,25 +1019,34 @@ function App() {
                     אוכלוסייה: {form.populations.length ? form.populations.join(', ') : 'לא נבחרה'}
                   </li>
                   <li>
+                    מאפייני תפקוד ולמידה:{' '}
+                    {form.functionalNeeds.length ? form.functionalNeeds.join(', ') : 'לא נבחרו'}
+                  </li>
+                  <li>
+                    מאפייני הוראה על-יסודית:{' '}
+                    {form.secondaryFocus.length ? form.secondaryFocus.join(', ') : 'לא נבחרו'}
+                  </li>
+                  <li>
                     מקצוע:{' '}
-                    {(form.subject === 'אחר' ? form.otherSubject : form.subject) || 'לא נבחר'}
+                    {getSubjectLabel(form) || 'לא נבחר'}
                   </li>
                   <li>
                     אסטרטגיה:{' '}
-                    {(form.strategy === 'אחר' ? form.otherStrategy : form.strategy) || 'לא נבחרה'}
+                    {getStrategyLabel(form) || 'לא נבחרה'}
                   </li>
                 </ul>
               </div>
 
               <div className="actions-row">
                 <button type="button" className="primary-button" onClick={handleGenerate}>
-                  Generate
+                  יצירת פרומפט
                 </button>
                 {!generated && (
                   <span className="helper-text">
                     ניצור פרומפט, המלצות, סיכונים וצ׳ק ליסט בלי לשלוח מידע החוצה.
                   </span>
                 )}
+                {generated && <span className="helper-text">התוצרים נוצרו בהצלחה</span>}
               </div>
             </div>
           )}
@@ -713,14 +1070,14 @@ function App() {
       </section>
 
       {generated && (
-        <section className="results-panel">
+        <section className="results-panel" ref={resultsRef}>
           <div className="results-header">
             <div>
               <p className="panel-kicker">פלט ה-MVP</p>
               <h2>תוצרי התכנון מוכנים</h2>
             </div>
             <button type="button" className="secondary-button" onClick={handleCopy}>
-              {copied ? 'הועתק ללוח' : 'העתקת כל התוצרים'}
+              {copied ? 'הפרומפט הועתק' : 'העתקת הפרומפט'}
             </button>
           </div>
 

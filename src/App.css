@@ -270,6 +270,10 @@
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
+.card-grid.compact-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
 .choice-card {
   min-height: 92px;
   padding: 18px;
@@ -293,6 +297,11 @@
   border-color: rgba(127, 157, 139, 0.48);
   background: linear-gradient(180deg, rgba(235, 244, 238, 0.98), rgba(249, 240, 226, 0.96));
   box-shadow: inset 0 0 0 1px rgba(127, 157, 139, 0.18);
+}
+
+.compact-card {
+  min-height: 72px;
+  padding: 14px 16px;
 }
 
 .visual-card {
@@ -467,6 +476,7 @@
   .card-grid,
   .card-grid.two-columns,
   .card-grid.three-columns,
+  .card-grid.compact-grid,
   .results-grid {
     grid-template-columns: 1fr;
   }
